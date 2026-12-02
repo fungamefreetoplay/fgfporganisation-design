@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Batailles de l'Empereur — F.G.F.P</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#0d0a14;color:#eee;font-family:"Segoe UI",Arial,sans-serif;overflow:hidden;height:100vh}
+  canvas{display:block;background:#223}
+  /* ---------- overlays ---------- */
+  .voile{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 30%,rgba(120,60,200,.25),rgba(5,3,10,.96) 70%);z-index:10;overflow-y:auto;padding:24px}
+  .cache{display:none!important}
+  h1{font-size:clamp(28px,5vw,52px);color:#e8d9ff;text-shadow:0 0 24px rgba(168,85,247,.7);letter-spacing:2px;margin-bottom:6px;text-align:center}
+  .sous{color:#b9a3e0;margin-bottom:26px;text-align:center;font-size:15px}
+  .btn{display:block;width:290px;margin:9px auto;padding:14px 18px;font-size:18px;font-weight:bold;color:#fff;
+    background:linear-gradient(135deg,#6d28d9,#4c1d95);border:2px solid #a855f7;border-radius:12px;cursor:pointer;
+    transition:.15s;text-align:center;text-decoration:none}
+  .btn:hover{transform:scale(1.04);box-shadow:0 0 18px rgba(168,85,247,.6)}
+  .btn.sec{background:transparent;border-color:#7c5cb0;color:#cbb8f0;font-size:15px}
+  .petit{color:#8f7ab5;font-size:13px;margin-top:18px;text-align:center;line-height:1.7}
+  /* ---------- armurerie ---------- */
+  #armurerie h1{font-size:34px}
+  .onglets{display:flex;gap:10px;margin-bottom:16px}
+  .onglet{padding:9px 22px;border:2px solid #7c5cb0;border-radius:10px;background:transparent;color:#cbb8f0;cursor:pointer;font-size:15px;font-weight:bold}
+  .onglet.actif{background:#6d28d9;border-color:#c084fc;color:#fff}
+  .grille{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;max-width:900px}
+  .carte{width:200px;background:#171126;border:2px solid #4c3a75;border-radius:12px;padding:14px;text-align:center;cursor:pointer;transition:.15s;position:relative}
+  .carte:hover{border-color:#c084fc;transform:translateY(-3px)}
+  .carte.equipe{border-color:#4ade80;box-shadow:0 0 14px rgba(74,222,128,.4)}
+  .carte.bloquee{opacity:.45;cursor:not-allowed}
+  .carte .apercu{height:56px;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+  .carte h3{font-size:15px;color:#e8d9ff;margin-bottom:4px}
+  .carte p{font-size:12px;color:#9c86c8;line-height:1.5}
+  .badgeL{position:absolute;top:8px;right:8px;background:#7f1d1d;color:#fca5a5;font-size:11px;padding:2px 8px;border-radius:8px}
+  .badgeE{position:absolute;top:8px;right:8px;background:#14532d;color:#86efac;font-size:11px;padding:2px 8px;border-radius:8px}
+  .nivInfo{color:#c084fc;font-weight:bold;margin-bottom:12px}
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;top:0;left:0;right:0;padding:10px 16px;display:none;justify-content:space-between;align-items:flex-start;
+    pointer-events:none;z-index:5;font-size:14px}
+  #hud .boite{background:rgba(10,6,20,.72);border:1px solid rgba(168,85,247,.4);border-radius:10px;padding:8px 14px}
+  #toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:rgba(30,15,55,.92);border:2px solid #a855f7;
+    color:#fff;padding:12px 26px;border-radius:12px;font-size:17px;font-weight:bold;z-index:8;opacity:0;transition:opacity .3s;pointer-events:none;max-width:80vw;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<!-- ================= MENU ================= -->
+<div id="menu" class="voile">
+  <h1>🥁 BATAILLES DE L'EMPEREUR</h1>
+  <div class="sous">Commande tes troupes sur les champs de bataille de l'Empire !</div>
+  <button class="btn" id="b1">⚔️ 1 Joueur</button>
+  <button class="btn" id="b2">👥 2 Joueurs (même clavier)</button>
+  <button class="btn" id="bA">🔫 Armurerie</button>
+  <a class="btn sec" href="../index.html">← Retour au site F.G.F.P</a>
+  <div class="petit">
+    <b id="infoNiv"></b><br>
+    <b style="color:#cbb8f0">Joueur 1 :</b> ZQSD bouger · Souris viser · Clic tirer · E baïonnette · P pause<br>
+    <b style="color:#7fd3ff">Joueur 2 :</b> Flèches bouger · Entrée tirer (visée automatique) · Maj droite baïonnette
+  </div>
+</div>
+
+<!-- ================= ARMURERIE ================= -->
+<div id="armurerie" class="voile cache">
+  <h1>🔫 ARMURERIE</h1>
+  <div class="nivInfo" id="armNiv"></div>
+  <div class="onglets">
+    <button class="onglet actif" id="ongF">Mousquets</button>
+    <button class="onglet" id="ongS">Uniformes</button>
+  </div>
+  <div class="grille" id="grilleArme"></div>
+  <div style="height:18px"></div>
+  <button class="btn sec" id="bRetourA">← Retour au menu</button>
+</div>
+
+<!-- ================= FIN DE BATAILLE ================= -->
+<div id="fin" class="voile cache">
+  <h1 id="finTitre"></h1>
+  <div class="sous" id="finTxt"></div>
+  <button class="btn" id="bSuite"></button>
+  <button class="btn sec" id="bFinMenu">Menu principal</button>
+</div>
+
+<div id="hud">
+  <div class="boite" id="hudG"></div>
+  <div class="boite" id="hudD"></div>
+</div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ============================================================
+   BATAILLES DE L'EMPEREUR — vue de dessus, époque Napoléon
+   ============================================================ */
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let W=innerWidth,H=innerHeight;
+function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight}
+resize();addEventListener('resize',resize);
+
+/* ---------- sauvegarde ---------- */
+let SAVE=JSON.parse(localStorage.getItem('fgfp_napoleon')||'null')||{xp:0,lvl:1,bataille:1,skin:'ligne',wep:'inf',skins:['ligne'],weps:['inf']};
+const saveGame=()=>localStorage.setItem('fgfp_napoleon',JSON.stringify(SAVE));
+
+/* ---------- contenu débloquable ---------- */
+const WEPS={
+  inf  :{n:"Fusil d'infanterie 1777", dmg:4,rel:2.2,por:430,pre:.22,melee:2,unlock:1,d:"Le mousquet du simple soldat."},
+  cara :{n:"Carabine de chasseur",   dmg:5,rel:1.6,por:520,pre:.13,melee:2,unlock:2,d:"Recharge rapide, tir précis."},
+  gren :{n:"Fusil de grenadier",     dmg:6,rel:2.6,por:470,pre:.17,melee:4,unlock:3,d:"Puissant, baïonnette redoutable."},
+  pis  :{n:"Paire de pistolets",     dmg:3,rel:.9, por:300,pre:.30,melee:2,unlock:4,d:"Tire très vite, mais de près."},
+  vieil:{n:"Fusil de la Vieille Garde",dmg:7,rel:1.8,por:560,pre:.09,melee:3,unlock:6,d:"L'arme des grognards d'élite."},
+  mousq:{n:"Mousqueton de cavalerie",dmg:4,rel:1.3,por:390,pre:.18,melee:2,unlock:5,d:"Court et rapide, parfait en mouvement."},
+  tromb:{n:"Tromblon d'abordage",dmg:2,rel:3.4,por:270,pre:.40,melee:3,unlock:6,pel:5,d:"Tire 5 balles d'un coup en éventail !"},
+  prec :{n:"Fusil de précision",   dmg:10,rel:3.0,por:720,pre:.03,melee:1,unlock:7,d:"Ultra précis et très puissant, mais lent."},
+  deux :{n:"Fusil à deux canons",  dmg:4,rel:1.9,por:460,pre:.14,melee:2,unlock:8,pel:2,d:"Deux balles à chaque tir."},
+  aigle:{n:"Mousquet de l'Aigle",    dmg:9,rel:1.9,por:620,pre:.06,melee:4,unlock:9,d:"Arme légendaire de l'Empereur."},
+  sabre:{n:"Sabre de la Garde",    dmg:0,rel:1,por:0,pre:0,melee:9,unlock:10,d:"Aucun tir : que la charge ! Baïonnette dévastatrice."}
+};
+const SKINS={
+  ligne:{n:"Fantassin de ligne",   veste:"#2a4a9c",pant:"#d8d4c8",plum:null,      unlock:1,d:"L'uniforme bleu du rang."},
+  gren :{n:"Grenadier d'élite",    veste:"#20337a",pant:"#c8c4b8",plum:"#d33",    unlock:2,d:"Bonnet à poils et plumet rouge."},
+  huss :{n:"Hussard vert",         veste:"#2e7d32",pant:"#d4a017",plum:"#2e7d32", unlock:3,d:"Veste verte et culotte d'or."},
+  russe:{n:"Mousquetaire russe",   veste:"#4a6a3a",pant:"#3a5a2e",plum:null,      unlock:4,d:"L'uniforme vert de la Moskowa."},
+  vieil:{n:"Grognard de la Garde", veste:"#16276b",pant:"#1a2a6e",plum:"#ffd34d", unlock:5,d:"La Vieille Garde, la peur des rois."},
+  pol  :{n:"Lancier polonais",     veste:"#7a1a4a",pant:"#5a1440",plum:"#ff5c8a", unlock:7,d:"Les fameux chevau-légers."},
+  tamb :{n:"Tambour du régiment",  veste:"#3a5aa8",pant:"#e8e4d8",plum:"#4ade80", unlock:2,d:"Roule tambour ! L'uniforme du batteur."},
+  cara :{n:"Carabinier à cheval",  veste:"#d8dce4",pant:"#c8ccd4",plum:"#d33",    unlock:3,d:"Superbe uniforme blanc, casque à crinière."},
+  autr :{n:"Fantassin autrichien", veste:"#e8e4d8",pant:"#4a4a52",plum:null,      unlock:4,d:"Le blanc de l'armée impériale autrichienne."},
+  prus :{n:"Prussien de Brandebourg",veste:"#1a1a2e",pant:"#2a2a3e",plum:"#c8cdd4",unlock:5,d:"Bleu nuit et bonnet à la prussienne."},
+  drag :{n:"Dragon vert",          veste:"#2a5a2e",pant:"#e8d8a0",plum:"#ffd34d",epaule:1,unlock:6,d:"Casque d'or et épaulettes de dragon."},
+  mamel:{n:"Mamelouk d'Égypte",    veste:"#8a5a1a",pant:"#5a3a10",plum:"#ff8a2a", unlock:7,d:"Exotique, rapporté de la campagne d'Égypte."},
+  suisse:{n:"Garde suisse",        veste:"#c8303f",pant:"#2a2a3e",plum:"#ffd34d", unlock:8,d:"Rouge écarlate, la garde royale."},
+  marin:{n:"Marin de l'Empire",    veste:"#1a5a6a",pant:"#2a3a4a",plum:null,      unlock:9,d:"Bleu marine des équipages de la Grande Armée."},
+  garde:{n:"Garde impériale",      veste:"#101f5c",pant:"#e8e4d8",plum:"#ffd34d",epaule:1,unlock:11,d:"Épaulettes d'or, uniforme de gala."}
+};
+const xpPour=l=>60+l*45;
+const LISTE=n=>{const r=[];for(let i=2;i<=n;i++){for(const k in WEPS)if(WEPS[k].unlock==i)r.push("Fusil débloqué : "+WEPS[k].n);for(const k in SKINS)if(SKINS[k].unlock==i)r.push("Uniforme débloqué : "+SKINS[k].n)}return r};
+const unlocked=()=>{for(const k in WEPS)if(WEPS[k].unlock<=SAVE.lvl&&!SAVE.weps.includes(k))SAVE.weps.push(k);for(const k in SKINS)if(SKINS[k].unlock<=SAVE.lvl&&!SAVE.skins.includes(k))SAVE.skins.push(k)};
+
+/* ---------- état global ---------- */
+const TMAP=2200,MMAP=1600; // taille du champ
+let st='menu',deux=false,gTime=0,kills=0;
+let soldats=[],balles=[],fx=[],cadavres=[],obus=[];
+let P1=null,P2=null,camX=0,camY=0;
+let bataille=1,vague=0,vaguesTot=0,entreVagues=0,phase='vague',xpBataille=0;
+const KEYS={};
+
+/* ---------- audio ---------- */
+let AC=null;
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}return AC}
+function bruit(dur,vol,freq){const a=ac();if(!a)return;const n=a.sampleRate*dur,b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+  const s=a.createBufferSource();s.buffer=b;const f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=freq;
+  const g=a.createGain();g.gain.value=vol;s.connect(f);f.connect(g);g.connect(a.destination);s.start()}
+function note(fr,dur,vol){const a=ac();if(!a)return;const o=a.createOscillator(),g=a.createGain();o.type='square';o.frequency.value=fr;
+  g.gain.setValueAtTime(vol,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+dur);
+  o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+dur)}
+const sonTir=()=>bruit(.14,.25,900),sonBoom=()=>bruit(.7,.5,220),sonClic=()=>note(700,.05,.08),
+      sonWin=()=>{note(523,.15,.12);setTimeout(()=>note(659,.15,.12),160);setTimeout(()=>note(784,.3,.12),320)},
+      sonNiv=()=>{note(659,.1,.1);setTimeout(()=>note(880,.25,.1),110)};
+
+/* ---------- terrain pré-rendu ---------- */
+const fond=document.createElement('canvas');fond.width=TMAP;fond.height=MMAP;
+(function(){
+  const c=fond.getContext('2d');
+  const g=c.createLinearGradient(0,0,0,MMAP);g.addColorStop(0,'#7a9a52');g.addColorStop(.5,'#6e8f4a');g.addColorStop(1,'#7f9c58');
+  c.fillStyle=g;c.fillRect(0,0,TMAP,MMAP);
+  for(let i=0;i<2600;i++){c.fillStyle='rgba('+(100+Math.random()*60|0)+','+(120+Math.random()*60|0)+','+(50+Math.random()*40|0)+','+(.12+Math.random()*.2)+')';
+    c.beginPath();c.arc(Math.random()*TMAP,Math.random()*MMAP,2+Math.random()*7,0,7);c.fill()}
+  for(let i=0;i<26;i++){c.fillStyle='rgba(120,96,60,'+(.1+Math.random()*.15)+')'; // taches de terre
+    c.beginPath();c.ellipse(Math.random()*TMAP,Math.random()*MMAP,30+Math.random()*80,16+Math.random()*40,Math.random()*3,0,7);c.fill()}
+  // chemin de terre
+  c.strokeStyle='rgba(150,120,80,.5)';c.lineWidth=46;c.beginPath();c.moveTo(0,MMAP*.55);
+  c.bezierCurveTo(TMAP*.3,MMAP*.45,TMAP*.6,MMAP*.7,TMAP,MMAP*.5);c.stroke();
+  c.strokeStyle='rgba(170,140,95,.35)';c.lineWidth=26;c.stroke();
+  // arbres
+  for(let i=0;i<38;i++){const x=Math.random()*TMAP,y=Math.random()*MMAP,r=16+Math.random()*14;
+    c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.ellipse(x+5,y+6,r,r*.7,0,0,7);c.fill();
+    c.fillStyle='#3d5a2a';c.beginPath();c.arc(x,y,r,0,7);c.fill();
+    c.fillStyle='#4d7036';c.beginPath();c.arc(x-r*.25,y-r*.25,r*.65,0,7);c.fill();
+    c.fillStyle='#5e8542';c.beginPath();c.arc(x-r*.4,y-r*.4,r*.35,0,7);c.fill()}
+  // haies / murets
+  c.strokeStyle='rgba(90,80,60,.8)';c.lineWidth=7;
+  for(let i=0;i<8;i++){const x=Math.random()*(TMAP-300)+150,y=Math.random()*(MMAP-300)+150,l=80+Math.random()*140,a=Math.random()*3;
+    c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);c.stroke()}
+})();
+
+/* ---------- création de soldats ---------- */
+function mkSoldat(x,y,team,skinK,wepK,ctrl){
+  const sk=SKINS[skinK]||SKINS.ligne,wp=WEPS[wepK]||WEPS.inf;
+  const hp=team=='J'?6:5+bataille*.6;
+  return {x,y,team,ctrl,skinK,wepK,hp,mh:hp,r:11,face:Math.random()*6.3,vx:0,vy:0,rel:0,recul:0,baio:0,wal:0,cle:0,rel2:0}
+}
+function estJoueur(s){return s.ctrl=='P1'||s.ctrl=='P2'}
+
+/* ---------- clavier ---------- */
+addEventListener('keydown',e=>{
+  KEYS[e.code]=true;
+  if(e.code=='KeyP'&&(st=='play'||st=='pause'))st=st=='play'?'pause':'play';
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Enter'].includes(e.code))e.preventDefault();
+});
+addEventListener('keyup',e=>KEYS[e.code]=false);
+let souris={x:W/2,y:H/2},clic=false;
+addEventListener('mousemove',e=>{souris.x=e.clientX;souris.y=e.clientY});
+addEventListener('mousedown',e=>{if(e.button==0)clic=true});
+addEventListener('mouseup',e=>{if(e.button==0)clic=false});
+
+/* ---------- toast ---------- */
+let toastT=null;
+function toast(msg){const t=$('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>t.style.opacity=0,2400)}
+
+/* ---------- vagues & batailles ---------- */
+function startBataille(){
+  soldats=[];balles=[];fx=[];cadavres=[];obus=[];vague=0;kills=0;xpBataille=0;
+  vaguesTot=Math.min(2+Math.ceil(bataille/2),6);
+  P1=mkSoldat(TMAP/2,MMAP/2,'J',SAVE.skin,SAVE.wep,'P1');
+  soldats.push(P1);
+  if(deux){P2=mkSoldat(TMAP/2+40,MMAP/2,'J',SAVE.skin,SAVE.wep,'P2');soldats.push(P2)}else P2=null;
+  const nAll=Math.min(4+Math.floor(bataille/2),9);
+  const skinsAll=['ligne','tamb','cara','huss','gren'];
+  for(let i=0;i<nAll;i++){const a=Math.random()*6.3,d=50+Math.random()*60;
+    const skA=skinsAll[Math.floor(Math.random()*skinsAll.length)];
+    const wk=i%4==0?'mousq':(bataille>=3&&i%3==0?'gren':'inf');
+    soldats.push(mkSoldat(P1.x+Math.cos(a)*d,P1.y+Math.sin(a)*d,'J',skA,wk,null))}
+  phase='entre';entreVagues=1.6;
+  document.getElementById('hud').style.display='flex';
+  cacheVoiles();st='play';
+}
+function lanceVague(){
+  vague++;
+  const n=Math.min(5+bataille,18),types=['inf'];
+  if(bataille>=2)types.push('gren','cara');
+  if(bataille>=3)types.push('tromb');
+  if(bataille>=4)types.push('vieil','prec');
+  if(bataille>=6)types.push('prec','tromb','vieil');
+  // apparence ennemie selon l'arme
+  const skinE={inf:'russe',gren:'russe',cara:'cara',tromb:'autr',vieil:'vieil',prec:'prus'};
+  for(let i=0;i<n;i++){
+    let x,y;const cote=Math.floor(Math.random()*4);
+    if(cote==0){x=Math.random()*TMAP;y=-30}else if(cote==1){x=TMAP+30;y=Math.random()*MMAP}
+    else if(cote==2){x=Math.random()*TMAP;y=MMAP+30}else{x=-30;y=Math.random()*MMAP}
+    const wk=types[Math.floor(Math.random()*types.length)];
+    const e=mkSoldat(x,y,'E',skinE[wk]||'russe',wk,null);
+    soldats.push(e);
+  }
+  toast("⚔️ Vague "+vague+" / "+vaguesTot+" — "+n+" ennemis !");
+}
+
+/* ---------- IA ---------- */
+function cibleDe(s){
+  let best=null,bd=1e9;
+  for(const o of soldats){if(o.team==s.team||o.hp<=0)continue;const d=Math.hypot(o.x-s.x,o.y-s.y);if(d<bd){bd=d;best=o}}
+  return best;
+}
+function majIA(s,dt){
+  const c=cibleDe(s);if(!c)return;
+  const d=Math.hypot(c.x-s.x,c.y-s.y),wp=WEPS[s.wepK];
+  s.face=Math.atan2(c.y-s.y,c.x-s.x);
+  if(s.rel2>0)s.rel2-=dt;
+  if(d>wp.por*.75){ // avance en zigzag léger
+    const zig=Math.sin(gTime*2+s.x)*.5;
+    s.vx=Math.cos(s.face+zig)*80;s.vy=Math.sin(s.face+zig)*80;
+  }else if(d<90){ // trop près : recule un peu
+    s.vx=-Math.cos(s.face)*55;s.vy=-Math.sin(s.face)*55;
+  }else{s.vx=s.vy=0}
+  if(d<=wp.por&&s.rel<=0&&s.rel2<=0){ // tire
+    const pre=.10+bataille*.012,ec=(Math.random()-.5)*(pre*2.2+.04*d/100);
+    const a=s.face+ec,pel=wp.pel||1;
+    for(let i=0;i<pel;i++){
+      const a2=a+(Math.random()-.5)*wp.pre*(pel>1?1.4:0);
+      balles.push({x:s.x+Math.cos(a2)*16,y:s.y+Math.sin(a2)*16,vx:Math.cos(a2)*720,vy:Math.sin(a2)*720,team:s.team,dmg:wp.dmg*.8,vie:wp.por/720});
+    }
+    s.rel=wp.rel+Math.random()*.8;s.recul=.12;s.rel2=.15;
+    fx.push({t:'flam',x:s.x+Math.cos(a)*18,y:s.y+Math.sin(a)*18,a,vie:.07});
+    fx.push({t:'fum',x:s.x+Math.cos(a)*20,y:s.y+Math.sin(a)*20,r:5,vx:Math.cos(a)*30,vy:Math.sin(a)*30-10,vie:1});
+    if(Math.abs(s.x-camX-W/2)<W&&Math.abs(s.y-camY-H/2)<H)sonTir();
+  }
+  if(d<26&&s.baio<=0){s.baio=.9;blesse(c,3,s)}
+}
+
+/* ---------- dégâts ---------- */
+function blesse(s,dmg,par){
+  if(s.hp<=0)return;
+  s.hp-=dmg;fx.push({t:'sang',x:s.x,y:s.y,vie:.5});
+  if(s.hp<=0){
+    kills++;const xp=estJoueur(s)?0:8;xpBataille+=xp;
+    cadavres.push({x:s.x,y:s.y,a:s.face,skinK:s.skinK,team:s.team,vie:26});
+    if(cadavres.length>46)cadavres.shift();
+    if(estJoueur(s)){
+      if(s.ctrl=='P1')P1=null;else P2=null;
+      if(!P1&&!P2)finBataille(false);
+    }else{
+      const restants=soldats.filter(o=>o.team=='E'&&o.hp>0).length;
+      if(restants==0){phase='entre';entreVagues=2.6}
+    }
+    soldats=soldats.filter(o=>o.hp>0);
+  }
+}
+
+/* ---------- obus (artillerie) ---------- */
+let tObus=6;
+function majObus(dt){
+  tObus-=dt;
+  if(tObus<=0&&st=='play'){
+    tObus=8+Math.random()*6;
+    const cibles=soldats.filter(s=>s.team=='E');
+    if(cibles.length){
+      const c=cibles[Math.floor(Math.random()*cibles.length)];
+      const x=c.x+(Math.random()-.5)*120,y=c.y+(Math.random()-.5)*120;
+      obus.push({x,y,t:1.3});
+    }
+  }
+  for(const o of obus){o.t-=dt;
+    if(o.t<=0&&!o.boum){o.boum=true;sonBoom();
+      fx.push({t:'boom',x:o.x,y:o.y,r:10,vie:.5});
+      for(const s of soldats)if(s.hp>0&&Math.hypot(s.x-o.x,s.y-o.y)<75)blesse(s,6,null);
+    }}
+  obus=obus.filter(o=>!o.boum);
+}
+
+/* ---------- mise à jour joueurs ---------- */
+function majJoueur(p,dt){
+  let dx=0,dy=0;
+  if(p.ctrl=='P1'){
+    if(KEYS.KeyW)dy-=1;if(KEYS.KeyS)dy+=1;if(KEYS.KeyA)dx-=1;if(KEYS.KeyD)dx+=1;
+    if(KEYS.KeyE&&p.baio<=0)p.baio=.9;
+  }else{
+    if(KEYS.ArrowUp)dy-=1;if(KEYS.ArrowDown)dy+=1;if(KEYS.ArrowLeft)dx-=1;if(KEYS.ArrowRight)dx+=1;
+    const c=cibleDe(p);if(c)p.face=Math.atan2(c.y-p.y,c.x-p.x);
+    if(KEYS.Enter&&p.rel<=0)tryShot(p,true);
+    if(KEYS.ShiftRight&&p.baio<=0)p.baio=.9;
+  }
+  const l=Math.hypot(dx,dy);if(l>0){dx/=l;dy/=l}
+  p.vx=dx*118;p.vy=dy*118;
+  p.x=Math.max(14,Math.min(TMAP-14,p.x+p.vx*dt));
+  p.y=Math.max(14,Math.min(MMAP-14,p.y+p.vy*dt));
+  if(l>0)p.wal+=dt*9;
+  if(p.rel>0)p.rel-=dt;
+  if(p.baio>0){p.baio-=dt;if(p.baio>.75){ // coup de baïonnette au début
+    for(const o of soldats)if(o.team=='E'&&o.hp>0&&Math.hypot(o.x-p.x,o.y-p.y)<34)blesse(o,WEPS[p.wepK].melee+1,p);
+  }}
+  if(p.ctrl=='P1'){
+    p.face=Math.atan2(souris.y+camY-p.y,souris.x+camX-p.x);
+    if(clic&&p.rel<=0)tryShot(p,false);
+  }
+}
+function tryShot(p,auto){
+  const wp=WEPS[p.wepK];if(p.rel>0)return;
+  if(!wp.por){sonClic();return} // arme de mêlée : pas de tir
+  if(p.rel2>0)return;p.rel2=.1;
+  const pel=wp.pel||1,a=p.face+(Math.random()-.5)*wp.pre;
+  for(let i=0;i<pel;i++){
+    const a2=p.face+(Math.random()-.5)*wp.pre*(pel>1?1.6:1);
+    balles.push({x:p.x+Math.cos(a2)*17,y:p.y+Math.sin(a2)*17,vx:Math.cos(a2)*760,vy:Math.sin(a2)*760,team:'J',dmg:wp.dmg,vie:wp.por/760});
+  }
+  p.rel=wp.rel;p.recul=.14;
+  fx.push({t:'flam',x:p.x+Math.cos(a)*19,y:p.y+Math.sin(a)*19,a,vie:.08});
+  fx.push({t:'fum',x:p.x+Math.cos(p.face)*22,y:p.y+Math.sin(p.face)*22,r:6,vx:Math.cos(p.face)*40,vy:Math.sin(p.face)*40-12,vie:1.1});
+  sonTir();
+}
+
+/* ---------- boucle ---------- */
+let dern=0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  const dt=Math.min(.05,(ts-dern)/1000||0);dern=ts;gTime+=dt;
+  if(st=='play'){
+    for(const s of soldats){
+      if(s.hp<=0)continue;
+      if(estJoueur(s)){majJoueur(s,dt)}
+      else{majIA(s,dt);
+        s.x+=s.vx*dt;s.y+=s.vy*dt;
+        s.x=Math.max(-60,Math.min(TMAP+60,s.x));s.y=Math.max(-60,Math.min(MMAP+60,s.y));
+        if(s.rel>0)s.rel-=dt;if(s.baio>0)s.baio-=dt;if(s.recul>0)s.recul-=dt;
+        if(Math.hypot(s.vx,s.vy)>10)s.wal+=dt*9;
+      }
+      if(s.recul>0)s.recul-=dt;
+      if(s.rel2>0)s.rel2-=dt;
+    }
+    // balles
+    for(const b of balles){
+      b.x+=b.vx*dt;b.y+=b.vy*dt;b.vie-=dt;
+      if(b.vie<=0){b.morte=true;continue}
+      for(const s of soldats){
+        if(s.hp<=0||s.team==b.team)continue;
+        if(Math.hypot(s.x-b.x,s.y-b.y)<s.r+3){blesse(s,b.dmg,null);b.morte=true;break}
+      }
+    }
+    balles=balles.filter(b=>!b.morte);
+    majObus(dt);
+    // phases
+    if(phase=='entre'){
+      const restants=soldats.filter(s=>s.team=='E'&&s.hp>0).length;
+      if(restants==0){entreVagues-=dt;
+        if(entreVagues<=0){
+          if(vague>=vaguesTot)finBataille(true);
+          else{lanceVague();phase='vague'}
+        }}
+    }
+    // fx
+    for(const f of fx){f.vie-=dt;if(f.t=='fum'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.r+=dt*14}if(f.t=='boom')f.r+=dt*160}
+    fx=fx.filter(f=>f.vie>0);
+    for(const c of cadavres)c.vie-=dt;cadavres=cadavres.filter(c=>c.vie>0);
+    // caméra : milieu des joueurs
+    let cx=P1?P1.x:(P2?P2.x:TMAP/2),cy=P1?P1.y:(P2?P2.y:MMAP/2);
+    if(P1&&P2){cx=(P1.x+P2.x)/2;cy=(P1.y+P2.y)/2}
+    camX+= (cx-W/2-camX)*Math.min(1,dt*6);
+    camY+= (cy-H/2-camY)*Math.min(1,dt*6);
+    camX=Math.max(0,Math.min(TMAP-W,camX));camY=Math.max(0,Math.min(MMAP-H,camY));
+    if(W>TMAP)camX=(TMAP-W)/2;if(H>MMAP)camY=(MMAP-H)/2;
+    majHud();
+  }
+  dessine();
+}
+requestAnimationFrame(loop);
+
+/* ---------- dessin ---------- */
+function dessine(){
+  ctx.fillStyle='#111';ctx.fillRect(0,0,W,H);
+  if(st=='menu'||st=='arme'){return}
+  ctx.save();ctx.translate(-camX,-camY);
+  ctx.drawImage(fond,0,0);
+  // obus à venir
+  for(const o of obus){const p=1-o.t/1.3;
+    ctx.strokeStyle='rgba(255,60,60,'+(.4+p*.5)+')';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.arc(o.x,o.y,60*(1-p*.5),0,7);ctx.stroke();
+    ctx.fillStyle='rgba(255,60,60,'+(.15+p*.2)+')';ctx.beginPath();ctx.arc(o.x,o.y,10,0,7);ctx.fill()}
+  // cadavres
+  for(const c of cadavres){ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.a);ctx.globalAlpha=Math.min(1,c.vie/4);
+    ctx.fillStyle='rgba(120,20,20,.5)';ctx.beginPath();ctx.ellipse(0,0,20,14,0,0,7);ctx.fill();
+    const sk=SKINS[c.skinK]||SKINS.ligne;
+    ctx.fillStyle=sk.veste;ctx.beginPath();ctx.ellipse(0,0,13,8,0,0,7);ctx.fill();
+    ctx.fillStyle='#d8b088';ctx.beginPath();ctx.arc(10,3,5,0,7);ctx.fill();
+    ctx.restore()}
+  ctx.globalAlpha=1;
+  // soldats
+  for(const s of soldats)if(s.hp>0)dessinSoldat(s);
+  // balles
+  for(const b of balles){
+    ctx.strokeStyle=b.team=='J'?'rgba(255,236,170,.95)':'rgba(255,200,200,.95)';
+    ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(b.x,b.y);
+    ctx.lineTo(b.x-b.vx*.016,b.y-b.vy*.016);ctx.stroke();
+  }
+  // fx
+  for(const f of fx){
+    if(f.t=='flam'){ctx.fillStyle='rgba(255,220,120,'+(f.vie/.08*.9)+')';
+      ctx.beginPath();ctx.arc(f.x+Math.cos(f.a)*6,f.y+Math.sin(f.a)*6,7,0,7);ctx.fill()}
+    else if(f.t=='fum'){ctx.fillStyle='rgba(190,190,190,'+(f.vie*.25)+')';
+      ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,7);ctx.fill()}
+    else if(f.t=='sang'){ctx.fillStyle='rgba(180,30,30,'+(f.vie)+')';
+      ctx.beginPath();ctx.arc(f.x,f.y,4,0,7);ctx.fill()}
+    else if(f.t=='boom'){const p=1-f.vie/.5;
+      ctx.fillStyle='rgba(255,'+(160-p*100|0)+',60,'+(f.vie*1.6)+')';
+      ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,7);ctx.fill();
+      ctx.fillStyle='rgba(80,80,80,'+(f.vie*.8)+')';
+      ctx.beginPath();ctx.arc(f.x,f.y,f.r*1.3,0,7);ctx.fill()}
+    else if(f.t=='cerc'){ctx.strokeStyle='rgba(168,85,247,'+f.vie+')';ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(f.x,f.y,(1-f.vie)*40+8,0,7);ctx.stroke()}
+  }
+  ctx.restore();
+  if(st=='pause'){
+    ctx.fillStyle='rgba(5,3,12,.6)';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#e8d9ff';ctx.font='bold 42px Segoe UI';ctx.textAlign='center';
+    ctx.fillText('⏸ PAUSE — appuie sur P pour reprendre',W/2,H/2);ctx.textAlign='left';
+  }
+  // indications hors-écran des ennemis
+  if(st=='play'){
+    for(const s of soldats){
+      if(s.team!='E'||s.hp<=0)continue;
+      const sx=s.x-camX,sy=s.y-camY;
+      if(sx<0||sx>W||sy<0||sy>H){
+        const a=Math.atan2(s.y-camY-H/2,s.x-camX-W/2);
+        const px=W/2+Math.cos(a)*(Math.min(W,H)/2-26),py=H/2+Math.sin(a)*(Math.min(W,H)/2-26);
+        ctx.save();ctx.translate(px,py);ctx.rotate(a);
+        ctx.fillStyle='rgba(220,60,60,.85)';ctx.beginPath();ctx.moveTo(10,0);ctx.lineTo(-6,-6);ctx.lineTo(-6,6);ctx.closePath();ctx.fill();ctx.restore();
+      }
+    }
+  }
+}
+function dessinSoldat(s){
+  const sk=SKINS[s.skinK]||SKINS.ligne,wp=WEPS[s.wepK],joueur=estJoueur(s);
+  ctx.save();ctx.translate(s.x,s.y);
+  // ombre
+  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(2,3,11,8,0,0,7);ctx.fill();
+  ctx.rotate(s.face);
+  // mousquet (tenant devant)
+  const rec=s.recul>0?s.recul*26:0;
+  ctx.strokeStyle='#4a3620';ctx.lineWidth=3.6;ctx.beginPath();ctx.moveTo(4-rec,-2);ctx.lineTo(26-rec,-2);ctx.stroke();
+  ctx.strokeStyle='#8a8f96';ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(18-rec,-2);ctx.lineTo(32-rec,-2);ctx.stroke();
+  ctx.strokeStyle='#c8cdd4';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(32-rec,-2);ctx.lineTo(38-rec,-2);ctx.stroke(); // baïonnette
+  // bras vers le fusil
+  ctx.strokeStyle=sk.veste;ctx.lineWidth=4.4;
+  ctx.beginPath();ctx.moveTo(4,-7);ctx.lineTo(15-rec,-4);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(4,7);ctx.lineTo(13-rec,0);ctx.stroke();
+  // corps (veste)
+  ctx.fillStyle=sk.veste;ctx.strokeStyle='rgba(0,0,0,.55)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.ellipse(0,0,10.5,8.5,0,0,7);ctx.fill();ctx.stroke();
+  // revers + ceinture
+  ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.moveTo(2,-6);ctx.lineTo(6,0);ctx.lineTo(2,6);ctx.stroke();
+  ctx.strokeStyle='#e8e4d8';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(-3,-7.5);ctx.lineTo(-3,7.5);ctx.stroke();
+  if(sk.epaule){ctx.fillStyle='#ffd34d';ctx.beginPath();ctx.arc(-2,-8,3,0,7);ctx.arc(-2,8,3,0,7);ctx.fill()}
+  // sac au dos
+  ctx.fillStyle='#6b4a2b';ctx.beginPath();ctx.arc(-8,0,4.5,0,7);ctx.fill();
+  // baïonnette : éclair blanc pendant le coup
+  if(s.baio>.75){ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(0,0,30,-.7,.7);ctx.stroke()}
+  // tête + shako
+  ctx.fillStyle='#d8b088';ctx.beginPath();ctx.arc(2,0,5.6,0,7);ctx.fill();
+  ctx.fillStyle='#1a1a24';ctx.beginPath();ctx.arc(2,0,6.2,-2.4,2.4);ctx.fill(); // shako
+  ctx.fillStyle='#2a2a38';ctx.fillRect(4,-6.5,4,13);
+  if(sk.plum){ctx.strokeStyle=sk.plum;ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(0,-6);ctx.quadraticCurveTo(-8,-11,-13,-13);ctx.stroke()}
+  ctx.restore();
+  // barre de vie
+  const lf=Math.max(0,s.hp/s.mh);
+  ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(s.x-13,s.y-19,26,4.5);
+  ctx.fillStyle=s.team=='J'?(lf<.35?'#e0405a':'#4ade80'):'#e0405a';
+  ctx.fillRect(s.x-12.5,s.y-18.5,25*lf,3.5);
+  if(joueur){
+    // nom + rechargement en arc
+    ctx.font='bold 11px Segoe UI';ctx.textAlign='center';
+    ctx.fillStyle=s.ctrl=='P1'?'#ffd34d':'#7fd3ff';
+    ctx.fillText(s.ctrl=='P1'?'Joueur 1':'Joueur 2',s.x,s.y-24);ctx.textAlign='left';
+    if(s.rel>0){
+      const p=1-s.rel/WEPS[s.wepK].rel;
+      ctx.strokeStyle='rgba(255,220,120,.9)';ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(s.x,s.y,17,-1.57,-1.57+p*6.28);ctx.stroke();
+    }
+  }
+}
+
+/* ---------- HUD ---------- */
+function majHud(){
+  const proch=xpPour(SAVE.lvl);
+  document.getElementById('hudG').innerHTML=
+    "🏛️ <b>Bataille n°"+bataille+"</b> · Vague <b>"+Math.min(vague,vaguesTot)+"/"+vaguesTot+"</b><br>"+
+    "⭐ Niveau "+SAVE.lvl+" — "+SAVE.xp+" / "+proch+" XP";
+  let hh="";
+  if(P1)hh+="🔴 J1 : "+Math.max(0,Math.ceil(P1.hp))+" PV ("+WEPS[P1.wepK].n+")";
+  if(P1&&P2)hh+=" &nbsp;·&nbsp; ";
+  if(P2)hh+="<span style='color:#7fd3ff'>🔵 J2 : "+Math.max(0,Math.ceil(P2.hp))+" PV</span>";
+  hh+="<br>💀 Ennemis tués : "+kills+" · 🪖 Alliés : "+soldats.filter(s=>s.team=='J'&&!estJoueur(s)&&s.hp>0).length;
+  document.getElementById('hudD').innerHTML=hh;
+}
+
+/* ---------- fin de bataille ---------- */
+function finBataille(gagne){
+  st='fin';
+  const gain=xpBataille+(gagne?30+bataille*10:0);
+  const ancien=SAVE.lvl;
+  SAVE.xp+=gain;
+  while(SAVE.xp>=xpPour(SAVE.lvl)){SAVE.lvl++;SAVE.xp-=xpPour(SAVE.lvl)}
+  const nouv=N(ancien,SAVE.lvl);
+  if(gagne&&bataille==SAVE.bataille)SAVE.bataille=bataille+1;
+  unlocked();saveGame();
+  document.getElementById('finTitre').textContent=gagne?"🏆 VICTOIRE !":"☠️ DÉFAITE…";
+  document.getElementById('finTxt').innerHTML=
+    (gagne?"Le champ de bataille est à toi, soldat !":"L'Empire a besoin de toi… retente ta chance !")+"<br><br>"+
+    "✨ XP gagnée : <b>"+gain+"</b> · ⭐ Niveau <b>"+SAVE.lvl+"</b> · 💀 Kills : <b>"+kills+"</b>"+
+    (nouv.length?"<br><br>🎁 Débloqué :<br>"+nouv.join("<br>"):"");
+  const bs=document.getElementById('bSuite');
+  bs.textContent=gagne?(deux?"⚔️ Bataille suivante (n°"+SAVE.bataille+")":"⚔️ Rejouer / bataille suivante"):"🔁 Réessayer";
+  bs.onclick=()=>{bataille=gagne?SAVE.bataille:bataille;startBataille()};
+  document.getElementById('fin').classList.remove('cache');
+  if(gagne)sonWin();else note(200,.4,.12);
+}
+const N=(a,b)=>{const r=[];for(let i=a+1;i<=b;i++){for(const k in WEPS)if(WEPS[k].unlock==i)r.push("🔫 "+WEPS[k].n);for(const k in SKINS)if(SKINS[k].unlock==i)r.push("🧥 "+SKINS[k].n)}return r};
+
+/* ---------- menus / armurerie ---------- */
+const $=id=>document.getElementById(id);
+function cacheVoiles(){for(const id of['menu','armurerie','fin'])$(id).classList.add('cache')}
+function auMenu(){st='menu';cacheVoiles();$('menu').classList.remove('cache');
+  unlocked();saveGame();
+  $('infoNiv').innerHTML="⭐ Niveau "+SAVE.lvl+" · ✨ "+SAVE.xp+" / "+xpPour(SAVE.lvl)+" XP · 🏛️ Prochaine bataille : n°"+SAVE.bataille+" (difficulté "+diffNom(SAVE.bataille)+")";
+}
+function diffNom(b){return b<=1?"facile":b<=3?"normale":b<=5?"difficile":b<=8?"très difficile":"ÉPIQUE"}
+$('b1').onclick=()=>{ac();deux=false;bataille=SAVE.bataille;startBataille()};
+$('b2').onclick=()=>{ac();deux=true;bataille=SAVE.bataille;startBataille()};
+$('bA').onclick=()=>{st='arme';cacheVoiles();$('armurerie').classList.remove('cache');remplitArmurerie('F')};
+$('bRetourA').onclick=auMenu;
+$('bFinMenu').onclick=auMenu;
+$('ongF').onclick=()=>{remplitArmurerie('F')};$('ongS').onclick=()=>{remplitArmurerie('S')};
+function remplitArmurerie(mode){
+  $('ongF').classList.toggle('actif',mode=='F');$('ongS').classList.toggle('actif',mode=='S');
+  $('armNiv').textContent="⭐ Niveau "+SAVE.lvl+" — débloque plus de matériel en gagnant des batailles !";
+  const g=$('grilleArme');g.innerHTML='';
+  const data=mode=='F'?WEPS:SKINS;
+  for(const k in data){
+    const o=data[k],bloq=o.unlock>SAVE.lvl;
+    const eq=mode=='F'?SAVE.wep==k:SAVE.skin==k;
+    const d=document.createElement('div');
+    d.className='carte'+(bloq?' bloquee':'')+(eq?' equipe':'');
+    d.innerHTML='<span class="'+(bloq?'badgeL">🔒 Niv. '+o.unlock:'badgeE">'+(eq?'✔ Équipé':'Débloqué'))+'</span>'+
+      '<div class="apercu">'+apercu(mode,k)+'</div><h3>'+o.n+'</h3><p>'+o.d+'</p>';
+    if(!bloq&&!eq)d.onclick=()=>{if(mode=='F')SAVE.wep=k;else SAVE.skin=k;saveGame();remplitArmurerie(mode);sonClic()};
+    g.appendChild(d);
+  }
+}
+function apercu(mode,k){
+  const c=document.createElement('canvas');c.width=80;c.height=52;const x=c.getContext('2d');
+  if(mode=='F'){const o=WEPS[k];
+    x.strokeStyle='#4a3620';x.lineWidth=5;x.beginPath();x.moveTo(8,34);x.lineTo(34,30);x.stroke();
+    x.strokeStyle='#8a8f96';x.lineWidth=4;x.beginPath();x.moveTo(34,30);x.lineTo(66,30);x.stroke();
+    x.strokeStyle='#dfe4ea';x.lineWidth=2.5;x.beginPath();x.moveTo(66,30);x.lineTo(76,30);x.stroke();
+    x.fillStyle='#5a4025';x.fillRect(22,28,8,14); // crosse détente
+    if(k=='aigle'){x.fillStyle='#ffd34d';x.beginPath();x.arc(40,24,4,0,7);x.fill()}
+    if(k=='vieil'){x.fillStyle='#ffd34d';x.fillRect(30,26,4,8)}
+  }else{const o=SKINS[k];
+    x.fillStyle=o.veste;x.strokeStyle='rgba(0,0,0,.5)';x.lineWidth=2;
+    x.beginPath();x.ellipse(40,30,15,17,0,0,7);x.fill();x.stroke();
+    x.strokeStyle='rgba(255,255,255,.6)';x.lineWidth=2;x.beginPath();x.moveTo(36,16);x.lineTo(40,30);x.lineTo(36,44);x.stroke();
+    x.strokeStyle=o.pant;x.lineWidth=3;x.beginPath();x.moveTo(30,45);x.lineTo(30,50);x.moveTo(50,45);x.lineTo(50,50);x.stroke();
+    x.fillStyle='#1a1a24';x.beginPath();x.arc(40,12,9,0,7);x.fill();
+    if(o.plum){x.strokeStyle=o.plum;x.lineWidth=3;x.beginPath();x.moveTo(36,6);x.quadraticCurveTo(26,-2,20,-4);x.stroke()}
+    if(o.epaule){x.fillStyle='#ffd34d';x.beginPath();x.arc(27,16,3.4,0,7);x.arc(53,16,3.4,0,7);x.fill()}
+  }
+  return '<img src="'+c.toDataURL()+'">';
+}
+auMenu();
+</script>
+</body>
+</html>
